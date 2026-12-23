@@ -375,7 +375,7 @@ public class GridifyExtensionsTests
    // | operator
    [InlineData("Id=1|Id=2", """{"bool":{"should":[{"term":{"Id":{"value":1}}},{"term":{"Id":{"value":2}}}]}}""")]
    // | , operators
-   [InlineData("Id=1|Id=2,Name=Dzmitry", """{"bool":{"must":[{"bool":{"should":[{"term":{"Id":{"value":1}}},{"term":{"Id":{"value":2}}}]}},{"term":{"Name.keyword":{"value":"Dzmitry"}}}]}}""")]
+   [InlineData("Id=1|Id=2,Name=Dzmitry", """{"bool":{"should":[{"term":{"Id":{"value":1}}},{"bool":{"must":[{"term":{"Id":{"value":2}}},{"term":{"Name.keyword":{"value":"Dzmitry"}}}]}}]}}""")]
    // , | operators
    [InlineData("Id=1,Name=Dzmitry|Name=John", """{"bool":{"should":[{"bool":{"must":[{"term":{"Id":{"value":1}}},{"term":{"Name.keyword":{"value":"Dzmitry"}}}]}},{"term":{"Name.keyword":{"value":"John"}}}]}}""")]
    // , , , operators
