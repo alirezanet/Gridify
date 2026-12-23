@@ -77,17 +77,31 @@ public struct Parser
 
    private ExpressionSyntax ParseTerm()
    {
-      var left = ParseFactor();
+      var left = ParseAndTerm();
 
-      while (Current.Kind is SyntaxKind.And or SyntaxKind.Or)
+      while (Current.Kind is SyntaxKind.Or)
       {
          var operatorToken = NextToken();
-         var right = ParseFactor();
+         var right = ParseAndTerm();
          left = new BinaryExpressionSyntax(left, operatorToken, right);
       }
 
       if (left.Kind is SyntaxKind.FieldExpression)
          AddDiagnostics($"Unexpected token <{Current.Kind}> at index {Current.Position}, expected <{SyntaxKind.Operator}>");
+
+      return left;
+   }
+
+   private ExpressionSyntax ParseAndTerm()
+   {
+      var left = ParseFactor();
+
+      while (Current.Kind is SyntaxKind.And)
+      {
+         var operatorToken = NextToken();
+         var right = ParseFactor();
+         left = new BinaryExpressionSyntax(left, operatorToken, right);
+      }
 
       return left;
    }

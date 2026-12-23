@@ -61,6 +61,16 @@ var x = personsRepo.ApplyFiltering("FirstName=John/i");
 
 this query matches with JOHN - john - John - jOHn ...
 
+## Logical Operators Precedence
+
+The AND operator `,` has a higher precedence than the OR operator `|`, as in C# and SQL. Use parentheses `( )` to change the evaluation order.
+
+| Filter           | Evaluated as       |
+|------------------|--------------------|
+| `a=1\|b=2,c=3`   | `a=1\|(b=2,c=3)`   |
+| `a=1,b=2\|c=3`   | `(a=1,b=2)\|c=3`   |
+| `(a=1\|b=2),c=3` | `(a=1\|b=2),c=3`   |
+
 ## Escaping
 
 Gridify has five special operators: `, | ( ) /i` that are used to handle complex queries and case-insensitive searches. If you want to use these characters as literal values in your queries (after the conditional operator), you need to escape them by adding a backslash `\` before each one. This regex pattern can help identify characters that need escaping: `([(),|]|\/i)`.
