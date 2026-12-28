@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -5,6 +6,7 @@ namespace Gridify.Syntax;
 
 public struct Parser
 {
+   private const int MaxFilterDepth = 128;
    private List<string>? _diagnostics = null;
    private readonly List<SyntaxToken> _tokens = [];
    private int _position;
@@ -50,7 +52,7 @@ public struct Parser
 
    public SyntaxTree Parse()
    {
-      var expression = ParseTerm();
+      var expression = ParseTerm(0, out _);
       var end = Match(SyntaxKind.End, GetExpectation(expression.Kind));
       return new SyntaxTree(_diagnostics ?? Enumerable.Empty<string>(), expression);
    }
@@ -75,14 +77,17 @@ public struct Parser
       }
    }
 
-   private ExpressionSyntax ParseTerm()
+   // nesting counts open groups; depth is the height of the subtree being built.
+   private ExpressionSyntax ParseTerm(int nesting, out int depth)
    {
-      var left = ParseFactor();
+      var left = ParseFactor(nesting, out depth);
 
       while (Current.Kind is SyntaxKind.And or SyntaxKind.Or)
       {
          var operatorToken = NextToken();
-         var right = ParseFactor();
+         var right = ParseFactor(nesting, out var rightDepth);
+         depth = Math.Max(depth, rightDepth) + 1;
+         CheckFilterDepth(nesting + depth);
          left = new BinaryExpressionSyntax(left, operatorToken, right);
       }
 
@@ -92,12 +97,13 @@ public struct Parser
       return left;
    }
 
-   private ExpressionSyntax ParseFactor()
+   private ExpressionSyntax ParseFactor(int nesting, out int depth)
    {
-      var left = ParsePrimaryExpression();
+      var left = ParsePrimaryExpression(nesting, out depth);
 
       while (IsOperator(Current.Kind))
       {
+         CheckFilterDepth(nesting + ++depth);
          var operatorToken = NextToken();
          var right = ParseValueExpression();
          left = new BinaryExpressionSyntax(left, operatorToken, right);
@@ -154,14 +160,26 @@ public struct Parser
       return new SyntaxToken(kind, Current.Position, Current.Text);
    }
 
-   private ExpressionSyntax ParsePrimaryExpression()
+   private ExpressionSyntax ParsePrimaryExpression(int nesting, out int depth)
    {
-      if (Current.Kind != SyntaxKind.OpenParenthesisToken) return ParseFieldExpression();
+      if (Current.Kind != SyntaxKind.OpenParenthesisToken)
+      {
+         depth = 0;
+         return ParseFieldExpression();
+      }
 
+      CheckFilterDepth(nesting + 1);
       var left = NextToken();
-      var expression = ParseTerm();
+      var expression = ParseTerm(nesting + 1, out depth);
+      depth++;
       var right = Match(SyntaxKind.CloseParenthesis);
       return new ParenthesizedExpressionSyntax(left, expression, right);
+   }
+
+   private static void CheckFilterDepth(int depth)
+   {
+      if (depth > MaxFilterDepth)
+         throw new GridifyFilteringException($"The filter exceeds the maximum expression depth of {MaxFilterDepth}.");
    }
 
    private FieldExpressionSyntax ParseFieldExpression()

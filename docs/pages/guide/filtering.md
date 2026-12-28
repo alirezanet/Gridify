@@ -61,6 +61,15 @@ var x = personsRepo.ApplyFiltering("FirstName=John/i");
 
 this query matches with JOHN - john - John - jOHn ...
 
+## Filter depth limit
+
+Gridify rejects filters with more than 128 levels of expression depth. Each comparison,
+logical operator, and pair of grouping parentheses adds one level along its branch.
+Only the deepest branch counts, so this is not a limit on the total number of conditions.
+
+An over-limit filter throws `GridifyFilteringException` when applied. The `IsValid()`
+validator returns `false` for the same filter.
+
 ## Escaping
 
 Gridify has five special operators: `, | ( ) /i` that are used to handle complex queries and case-insensitive searches. If you want to use these characters as literal values in your queries (after the conditional operator), you need to escape them by adding a backslash `\` before each one. This regex pattern can help identify characters that need escaping: `([(),|]|\/i)`.
