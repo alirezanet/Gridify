@@ -1,25 +1,28 @@
-﻿#https://lukelowrey.com/use-github-actions-to-publish-nuget-packages/
-name: Publish Packages
+﻿name: Publish Packages
 
 on:
-   # push:
-   #    branches: [ master ]
    workflow_dispatch:
 
 permissions:
    contents: read
 
+concurrency:
+   group: nuget-publish
+
 jobs:
    build:
+      if: github.ref == 'refs/heads/master'
       runs-on: ubuntu-latest
       environment: nuget
       permissions:
          contents: write
-
+         id-token: write
       env:
          HUSKY: 0
       steps:
          - uses: actions/checkout@v5
+           with:
+              fetch-depth: 0
          - name: Setup .NET
            uses: actions/setup-dotnet@v5
            with:
@@ -30,21 +33,46 @@ jobs:
            run: dotnet build --configuration Release --no-restore
          - name: Test
            run: dotnet test --configuration Release --no-build --verbosity normal
-         - name: Publish Gridify
-           uses: alirezanet/publish-nuget@v3.1.0
+         - name: Pack Gridify packages
+           id: pack
+           shell: bash
+           run: |
+              package_dir="$RUNNER_TEMP/gridify-packages"
+              version=$(dotnet msbuild src/Gridify/Gridify.csproj -nologo -getProperty:PackageVersion)
+              [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+              for name in Gridify Gridify.EntityFramework Gridify.Elasticsearch; do
+                 dotnet pack "src/$name/$name.csproj" --configuration Release --no-build --output "$package_dir"
+                 test -f "$package_dir/$name.$version.nupkg"
+                 test -f "$package_dir/$name.$version.snupkg"
+              done
+              printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+         - name: NuGet login
+           id: login
+           uses: NuGet/login@v1
            with:
-              PROJECT_FILE_PATH: src/Gridify/Gridify.csproj
-              INCLUDE_SYMBOLS: true
-              NUGET_KEY: ${{secrets.NUGET_API_KEY}}
-         - name: Publish Gridify.EntityFramework
-           uses: alirezanet/publish-nuget@v3.1.0
-           with:
-              PROJECT_FILE_PATH: src/Gridify.EntityFramework/Gridify.EntityFramework.csproj
-              INCLUDE_SYMBOLS: true
-              NUGET_KEY: ${{secrets.NUGET_API_KEY}}
-         - name: Publish Gridify.Elasticsearch
-           uses: alirezanet/publish-nuget@v3.1.0
-           with:
-              PROJECT_FILE_PATH: src/Gridify.Elasticsearch/Gridify.Elasticsearch.csproj
-              INCLUDE_SYMBOLS: true
-              NUGET_KEY: ${{secrets.NUGET_API_KEY}}
+              user: alirezanet
+         - name: Publish Gridify packages
+           env:
+              NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+              VERSION: ${{ steps.pack.outputs.version }}
+           shell: bash
+           run: |
+              test -n "$NUGET_API_KEY"
+              package_dir="$RUNNER_TEMP/gridify-packages"
+              for name in Gridify Gridify.EntityFramework Gridify.Elasticsearch; do
+                 dotnet nuget push "$package_dir/$name.$VERSION.nupkg" \
+                    --source https://api.nuget.org/v3/index.json \
+                    --api-key "$NUGET_API_KEY" --skip-duplicate
+              done
+         - name: Tag the release
+           env:
+              VERSION: ${{ steps.pack.outputs.version }}
+           shell: bash
+           run: |
+              tag="v$VERSION"
+              if git show-ref --verify --quiet "refs/tags/$tag"; then
+                 test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$GITHUB_SHA"
+              else
+                 git tag "$tag" "$GITHUB_SHA"
+              fi
+              git push origin "refs/tags/$tag"
