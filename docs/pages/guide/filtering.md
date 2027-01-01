@@ -71,6 +71,10 @@ The AND operator `,` has a higher precedence than the OR operator `|`, as in C# 
 | `a=1,b=2\|c=3`   | `(a=1,b=2)\|c=3`   |
 | `(a=1\|b=2),c=3` | `(a=1\|b=2),c=3`   |
 
+::: warning Breaking change in v3
+In v2, `,` and `|` had the same precedence and were evaluated from left to right, so `a=1|b=2,c=3` meant `(a=1|b=2),c=3`. In v3 it means `a=1|(b=2,c=3)`. To keep the v2 behavior, add parentheses: `(a=1|b=2),c=3`. This form gives the same result in both versions.
+:::
+
 ## Escaping
 
 Gridify has five special operators: `, | ( ) /i` that are used to handle complex queries and case-insensitive searches. If you want to use these characters as literal values in your queries (after the conditional operator), you need to escape them by adding a backslash `\` before each one. This regex pattern can help identify characters that need escaping: `([(),|]|\/i)`.
